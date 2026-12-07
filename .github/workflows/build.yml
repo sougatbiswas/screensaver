@@ -1,0 +1,115 @@
+name: Build Boox Screensaver APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate source files
+        run: |
+          mkdir -p src/local/boox/screensaver build/obj
+
+          cat <<'EOF' > AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="local.boox.screensaver"
+              android:versionCode="1"
+              android:versionName="1.0">
+
+              <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33" />
+
+              <queries>
+                  <package android:name="com.onyx" />
+              </queries>
+
+              <application android:label="Screensaver">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:theme="@android:style/Theme.NoDisplay">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat <<'EOF' > src/local/boox/screensaver/MainActivity.java
+          package local.boox.screensaver;
+
+          import android.app.Activity;
+          import android.content.ComponentName;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.widget.Toast;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  try {
+                      Intent intent = new Intent("onyx.settings.action.DREAM_STYLE_SETTING");
+                      intent.setComponent(new ComponentName(
+                          "com.onyx",
+                          "com.onyx.common.setting.ui.SettingContainerActivity"
+                      ));
+                      startActivity(intent);
+                  } catch (Exception e) {
+                      Toast.makeText(this, "Launch failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                  }
+                  finish();
+              }
+          }
+          EOF
+
+      - name: Compile and sign minimal APK
+        run: |
+          set -euo pipefail
+
+          BT="$ANDROID_HOME/build-tools/$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          JAR="$ANDROID_HOME/platforms/$(ls -1 "$ANDROID_HOME/platforms" | sort -V | tail -n 1)/android.jar"
+          echo "Using Build-Tools: $BT"
+          echo "Using Platform JAR: $JAR"
+
+          javac --release 11 -classpath "$JAR" -d build/obj \
+            src/local/boox/screensaver/MainActivity.java
+
+          "$BT/d8" build/obj/local/boox/screensaver/MainActivity.class \
+            --lib "$JAR" --output build
+
+          "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" \
+            --manifest AndroidManifest.xml
+
+          jar uf build/unsigned.apk -C build classes.dex
+
+          keytool -genkeypair -keystore build/debug.jks \
+            -storepass android -keypass android \
+            -alias mykey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Boox"
+
+          "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+
+          "$BT/apksigner" sign \
+            --ks build/debug.jks \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out Screensaver.apk \
+            build/aligned.apk
+
+          "$BT/apksigner" verify Screensaver.apk
+          ls -lh Screensaver.apk
+
+      - name: Upload Screensaver APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: Screensaver.apk
+          archive: false
