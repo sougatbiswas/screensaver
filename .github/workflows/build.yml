@@ -12,9 +12,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Generate source files and icon
-        run: |
-          mkdir -p src/local/boox/screensaver res/drawable build/obj
+      - name: Verify PNG icon and generate source files
+  run: |
+    test -f ic_launcher.png || (echo "Missing ic_launcher.png in repo root" && exit 1)
+    mkdir -p src/local/boox/screensaver res/drawable build/obj
+    cp ic_launcher.png res/drawable/ic_launcher.png
 
           cat <<'EOF' > res/drawable/ic_launcher.xml
           <?xml version="1.0" encoding="utf-8"?>
