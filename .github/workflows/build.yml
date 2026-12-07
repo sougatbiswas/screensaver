@@ -12,16 +12,32 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Generate source files
+      - name: Generate source files and icon
         run: |
-          mkdir -p src/local/boox/screensaver build/obj
+          mkdir -p src/local/boox/screensaver res/drawable build/obj
+
+          cat <<'EOF' > res/drawable/ic_launcher.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M0,0h24v24h-24z" />
+              <path
+                  android:fillColor="#000000"
+                  android:pathData="M19,5v14H5V5h14m0,-2H5C3.9,3 3,3.9 3,5v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2zM14.14,11.86l-3,3.87L9,13.14 6,17h12l-3.86,-5.14z" />
+          </vector>
+          EOF
 
           cat <<'EOF' > AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="local.boox.screensaver"
-              android:versionCode="1"
-              android:versionName="1.0">
+              android:versionCode="2"
+              android:versionName="1.1">
 
               <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33" />
 
@@ -29,7 +45,9 @@ jobs:
                   <package android:name="com.onyx" />
               </queries>
 
-              <application android:label="Screensaver">
+              <application
+                  android:label="Screensaver"
+                  android:icon="@drawable/ic_launcher">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -86,8 +104,10 @@ jobs:
           "$BT/d8" build/obj/local/boox/screensaver/MainActivity.class \
             --lib "$JAR" --output build
 
+          "$BT/aapt2" compile --dir res -o build/res.zip
+
           "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" \
-            --manifest AndroidManifest.xml
+            --manifest AndroidManifest.xml build/res.zip
 
           jar uf build/unsigned.apk -C build classes.dex
 
