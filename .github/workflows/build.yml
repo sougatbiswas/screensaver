@@ -14,8 +14,9 @@ jobs:
     steps:
       - name: Verify PNG icon and generate source files
         uses: actions/checkout@v7
+        
       - name: Verify PNG icon and generate source files
-    run: |
+        run: |
           test -f ic_launcher.png || (echo "Missing ic_launcher.png in repo root" && exit 1)
           mkdir -p src/local/boox/screensaver res/drawable build/obj
           cp ic_launcher.png res/drawable/ic_launcher.png
